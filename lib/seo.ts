@@ -18,9 +18,23 @@ export const DEFAULT_OG_IMAGE_PATH = '/images/aimen-dev-stack-og.jpg';
 export const DEFAULT_OG_IMAGE_WIDTH = 1024;
 export const DEFAULT_OG_IMAGE_HEIGHT = 768;
 
-const GOOGLE_SITE_VERIFICATION =
-  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
-  'U5QfcOVUJjUmA9HROqhzhIdrxyE0MNDXqTCpRD9w3cw';
+const DEFAULT_GOOGLE_VERIFICATIONS: readonly string[] = [
+  'U5QfcOVUJjUmA9HROqhzhIdrxyE0MNDXqTCpRD9w3cw',
+  'hJ-5fsI-OhFz5zW6pRXCmGN0vKLzn21STMdAzk77_yw',
+];
+
+function resolveGoogleVerifications(): string[] {
+  const fromEnv = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.split(',')
+    .map((token) => token.trim())
+    .filter(Boolean);
+
+  const tokens =
+    fromEnv && fromEnv.length > 0 ? fromEnv : [...DEFAULT_GOOGLE_VERIFICATIONS];
+
+  return Array.from(new Set(tokens));
+}
+
+const GOOGLE_SITE_VERIFICATIONS = resolveGoogleVerifications();
 
 const LOCAL_FALLBACK_URL = 'http://localhost:3000';
 
@@ -192,7 +206,7 @@ export function buildPageMetadata(options: BuildPageMetadataOptions): Metadata {
     description,
     alternates,
     verification: {
-      google: GOOGLE_SITE_VERIFICATION,
+      google: GOOGLE_SITE_VERIFICATIONS,
     },
     openGraph,
     twitter: {
