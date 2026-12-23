@@ -1,0 +1,297 @@
+---
+title: "Authentification et sécurité dans Next.js 16 : pourquoi proxy.ts ne suffit jamais"
+description: "Apprenez à sécuriser vos applications Next.js modernes en combinant le routage optimiste de proxy.ts avec une couche d’accès aux données (DAL) qui vérifie l’authentification et les autorisations au plus près de chaque requête et Server Action."
+date: "2026-12-20"
+category: "Sécurité & Auth"
+readingTime: "8 min de lecture"
+slug: "nextjs-authentication-security"
+linkedProductId: "nextjs-security-auth-starter-kit"
+---
+
+Lorsqu’une équipe conçoit sa première application App Router avec Next.js 16, une erreur d’architecture revient presque systématiquement : traiter `proxy.ts` comme l’unique rempart de sécurité de toute l’application.
+
+L’approche semble élégante au premier abord : intercepter les requêtes vers `/dashboard/*`, vérifier la présence d’un cookie de session et rediriger les utilisateurs non connectés vers `/login`. **En production, s’appuyer uniquement sur `proxy.ts` est un anti-pattern qui expose vos Server Actions, vos Route Handlers et vos lectures de données imbriquées.**
+
+Dans ce guide, nous allons mettre en place une architecture de défense en profondeur pour Next.js 16 qui place **l’authentification et le contrôle d’accès directement à côté des données** grâce au modèle **Data Access Layer (DAL)**.
+
+## Pourquoi `proxy.ts` n’est qu’une couche de routage optimiste
+
+Dans Next.js 16, `proxy.ts` s’exécute à la frontière de la requête avant le rendu de la route. Il est idéal pour les décisions de routage légères : détection de langue, en-têtes de routage et **redirections optimistes** lorsqu’un cookie de session est absent.
+
+En revanche, `proxy.ts` ne doit **jamais** constituer votre seule barrière d’authentification ou d’autorisation :
+
+- **Pas de requêtes base de données en périphérie :** Vérifier des rôles ou consulter la base dans `proxy.ts` ajoute de la latence sur chaque requête interceptée et couple le routage à la disponibilité de la base.
+- **Couverture partielle de la surface d’attaque :** Les Server Actions, les utilitaires internes et de nouveaux Route Handlers peuvent facilement échapper à un `matcher` ou être appelés directement par requête POST.
+- **Aucune autorisation par ressource :** `proxy.ts` ne connaît que l’URL demandée ; il ignore si `userId: 42` est réellement propriétaire de `projectId: 901` ou dispose du rôle `admin` requis pour modifier l’enregistrement.
+
+> Considérez `proxy.ts` strictement comme une **couche de confort UX** pour les redirections rapides. Considérez votre **Data Access Layer (DAL)** comme la véritable frontière de sécurité.
+
+Voici à quoi ressemble un fichier `proxy.ts` volontairement minimaliste et discipliné dans Next.js 16 :
+
+```ts
+import { NextResponse, type NextRequest } from 'next/server';
+
+const PROTECTED_PREFIXES = ['/dashboard', '/settings', '/billing'] as const;
+const SESSION_COOKIE_NAME = '__Host-app_session';
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export function proxy(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+
+  if (!isProtectedPath(pathname)) {
+    return NextResponse.next();
+  }
+
+  // Vérification optimiste uniquement pour accélérer la redirection UX.
+  // La vérification cryptographique et le RBAC s'exécutent dans lib/dal.ts.
+  const hasSessionCookie = Boolean(
+    request.cookies.get(SESSION_COOKIE_NAME)?.value
+  );
+
+  if (!hasSessionCookie) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = '/login';
+    loginUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/dashboard/:path*', '/settings/:path*', '/billing/:path*'],
+};
+```
+
+Observez ce que ce fichier évite délibérément : il ne fait pas confiance au contenu du cookie, n’interroge pas la base de données et ne présume jamais que toutes les routes situées derrière lui sont protégées.
+
+## Le modèle Data Access Layer (DAL)
+
+La **Data Access Layer (DAL)** centralise toutes les lectures et mutations sensibles dans des modules strictement côté serveur (comme `lib/dal.ts`). Chaque fonction qui renvoie des données privées ou modifie l’état vérifie la session active **et** les autorisations juste avant d’accéder à la base de données.
+
+Les quatre piliers d’une DAL prête pour la production :
+
+1. **Isolation via `server-only` :** Empêche tout import accidentel dans un bundle Client Component.
+2. **Mémoïsation par requête avec React `cache()` :** Appeler `verifySession()` dans un layout, une page et un Server Component enfant ne vérifie le jeton de session qu’une seule fois par requête HTTP.
+3. **Projection explicite en DTO :** Ne renvoie que les champs nécessaires à l’interface, jamais les lignes brutes contenant des empreintes de mots de passe ou des jetons internes.
+4. **Contrôle des rôles et de la propriété :** Vérifie à la fois *qui vous êtes* (authentification) et *si vous avez le droit d’accéder à cette ressource précise* (autorisation).
+
+### Implémenter `lib/dal.ts` avec React `cache()`
+
+Voici une implémentation TypeScript stricte et prête à être adaptée :
+
+```ts
+import 'server-only';
+
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { decryptAndVerifySessionToken } from '@/lib/session';
+import { db } from '@/lib/db';
+
+export type UserRole = 'member' | 'admin';
+
+export interface VerifiedSession {
+  readonly userId: string;
+  readonly role: UserRole;
+  readonly expiresAt: number;
+}
+
+export interface ProjectSummaryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly ownerId: string;
+  readonly updatedAt: string;
+}
+
+const SESSION_COOKIE_NAME = '__Host-app_session';
+
+/**
+ * Mémoïsé par requête grâce à React cache().
+ * Vérifie toujours la signature, l'expiration et la révocation côté serveur.
+ */
+export const verifySession = cache(async (): Promise<VerifiedSession> => {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+
+  if (!rawToken) {
+    redirect('/login');
+  }
+
+  const session = await decryptAndVerifySessionToken(rawToken);
+
+  if (!session || session.expiresAt <= Date.now()) {
+    redirect('/login');
+  }
+
+  return session;
+});
+
+/**
+ * Applique l'authentification ET la propriété directement au niveau de la requête.
+ */
+export async function getProjectForCurrentUser(
+  projectId: string
+): Promise<ProjectSummaryDto | null> {
+  const session = await verifySession();
+
+  const record = await db.projects.findFirst({
+    where: {
+      id: projectId,
+      // Autorisation imposée directement dans le filtre de données :
+      ...(session.role === 'admin' ? {} : { ownerId: session.userId }),
+    },
+    select: {
+      id: true,
+      name: true,
+      ownerId: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!record) {
+    return null;
+  }
+
+  return {
+    id: record.id,
+    name: record.name,
+    ownerId: record.ownerId,
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+```
+
+Puisque `getProjectForCurrentUser` appelle `verifySession()` et filtre sur `ownerId` directement dans la requête, il devient **impossible** d’oublier une vérification de sécurité, même si une page est déplacée hors du champ d’action de `proxy.ts`.
+
+<ProductPromoCard productId="nextjs-security-auth-starter-kit" variant="inline" />
+
+## Sécuriser les Server Components et Server Actions
+
+Une fois votre DAL en place, vos **React Server Components** et vos **Server Actions** deviennent des couches d’orchestration fines et auditables qui n’interrogent jamais la base directement.
+
+### Lire des données protégées dans un Server Component
+
+```tsx
+import { notFound } from 'next/navigation';
+import { getProjectForCurrentUser } from '@/lib/dal';
+
+interface ProjectPageProps {
+  params: Promise<{ projectId: string }>;
+}
+
+export default async function ProjectPage({ params }: ProjectPageProps) {
+  const { projectId } = await params;
+
+  // Authentification et propriété vérifiées dans la DAL avant tout rendu
+  const project = await getProjectForCurrentUser(projectId);
+
+  if (!project) {
+    notFound();
+  }
+
+  return (
+    <section>
+      <h1>{project.name}</h1>
+      <p>Dernière mise à jour : {project.updatedAt}</p>
+    </section>
+  );
+}
+```
+
+### Vérifier les autorisations dans chaque Server Action
+
+Sous le capot, les Server Actions sont des points de terminaison HTTP POST accessibles directement. N’importe quel client peut forger une requête avec des arguments arbitraires. Par conséquent, **chaque Server Action doit revérifier la session, valider les entrées et contrôler la propriété ou le rôle dans l’action elle-même** :
+
+```ts
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { verifySession } from '@/lib/dal';
+import { db } from '@/lib/db';
+
+export interface RenameProjectResult {
+  readonly ok: boolean;
+  readonly error?: string;
+}
+
+export async function renameProjectAction(
+  projectId: string,
+  rawName: string
+): Promise<RenameProjectResult> {
+  // 1. Authentifier l'utilisateur dans la Server Action
+  const session = await verifySession();
+
+  // 2. Valider strictement les données non fiables
+  const trimmedName = rawName.trim();
+  if (!projectId || trimmedName.length < 3 || trimmedName.length > 80) {
+    return {
+      ok: false,
+      error: 'Le nom du projet doit contenir entre 3 et 80 caractères.',
+    };
+  }
+
+  // 3. Imposer la propriété ou le rôle admin directement dans la mutation
+  const updated = await db.projects.updateMany({
+    where: {
+      id: projectId,
+      ...(session.role === 'admin' ? {} : { ownerId: session.userId }),
+    },
+    data: { name: trimmedName },
+  });
+
+  if (updated.count === 0) {
+    return { ok: false, error: 'Projet introuvable ou accès refusé.' };
+  }
+
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  return { ok: true };
+}
+```
+
+## Durcir les cookies de session et le transport
+
+Même une DAL irréprochable peut être compromise par des cookies mal configurés. Lors de l’émission d’un cookie de session, imposez ces attributs de sécurité :
+
+- `httpOnly: true` — empêche JavaScript (`document.cookie`) de lire le jeton en cas de faille XSS.
+- `secure: true` — garantit la transmission du cookie exclusivement via HTTPS.
+- `sameSite: 'lax'` (ou `'strict'` pour les espaces d’administration sensibles) — limite fortement les risques CSRF.
+- Préfixe `__Host-` — verrouille le cookie sur l’origine exacte avec `Path=/` et sans attribut `Domain`.
+
+| Couche de sécurité | Responsabilité | Suffisante comme seule frontière ? |
+| --- | --- | --- |
+| `proxy.ts` | Redirections UX optimistes, détection de langue, en-têtes légers | **Non** |
+| Data Access Layer (`lib/dal.ts`) | Vérification cryptographique, RBAC, filtrage de propriété, DTO | **Oui (Frontière principale)** |
+| Server Actions & Route Handlers | Validation d’entrées, limitation de débit, appel aux gardes DAL | **Indispensable avec la DAL** |
+| Attributs de cookie de session | Protection de la confidentialité du jeton dans le navigateur | **Couche de défense requise** |
+
+<AdSlot slot="in-article" />
+
+## Check-list de sécurité d’authentification avant mise en production
+
+Avant de déployer une application Next.js 16 authentifiée en production, validez chacun des points suivants :
+
+<details>
+<summary>Ouvrir la check-list de sécurité Next.js pour la production (10 contrôles clés)</summary>
+
+- **Isolation de la DAL :** Toutes les requêtes sensibles résident dans des modules `server-only` et appellent `verifySession()` avant toute exécution.
+- **Aucune sécurité reposant uniquement sur le proxy :** `proxy.ts` sert uniquement aux redirections optimistes et jamais de garantie d’autorisation.
+- **Cache par requête :** `verifySession()` utilise React `cache()` pour éviter les vérifications redondantes dans l’arbre de composants.
+- **Protection des Server Actions :** Chaque fonction `'use server'` authentifie l’appelant, valide les entrées et vérifie la propriété de la ressource.
+- **DTO maîtrisés :** Les Server Components transmettent uniquement des objets minimaux aux Client Components, jamais les modèles bruts de la base.
+- **Cookies durcis :** Les cookies de session imposent `httpOnly: true`, `secure: true`, `sameSite: 'lax'`, une durée `maxAge` explicite et le préfixe `__Host-`.
+- **Rotation et révocation :** Les identifiants de session tournent lors de la connexion ou d’un changement de privilège, et sont révocables côté serveur.
+- **Prévention des redirections ouvertes :** Tout paramètre `?next=` est validé pour n’accepter que des chemins relatifs internes (commençant par `/` et jamais par `//`).
+- **Limitation de débit (Rate Limiting) :** Les routes de connexion et de réinitialisation limitent les tentatives par IP et par compte.
+- **TypeScript strict :** Zéro `any` dans les types d’authentification afin que toute vérification manquante soit détectée à la compilation.
+
+</details>
+
+## En résumé
+
+La sécurité dans Next.js 16 ne repose pas sur un unique fichier en périphérie, mais sur une architecture en couches. Laissez `proxy.ts` assurer des redirections rapides et placez vos véritables contrôles d’authentification et d’autorisation dans une **Data Access Layer (`lib/dal.ts`)** mémoïsée par requête, directement au contact de chaque lecture et mutation de données.

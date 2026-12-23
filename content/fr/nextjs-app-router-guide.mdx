@@ -1,0 +1,392 @@
+---
+title: "Guide Complet pour Débutants : Apprendre Next.js App Router de Zéro"
+description: "Apprenez Next.js App Router de zéro : installation, Server vs Client Components, structure layout.tsx et page.tsx, et un projet testé pas à pas."
+date: "2026-12-23"
+category: "Programmation & Développement"
+readingTime: "9 min de lecture"
+slug: "nextjs-app-router-guide"
+linkedProductId: "nextjs-security-auth-starter-kit"
+draft: false
+---
+
+Si vous cherchez une feuille de route claire pour **apprendre Next.js App Router** et passer d’une application React purement client à une application web full-stack rapide, l’**App Router** est aujourd’hui l’architecture officielle recommandée par Next.js.
+
+Ce guide s’appuie sur la documentation officielle de **Next.js 16.5.3**. Il couvre étape par étape l’installation, la différence entre **Server Components** et **Client Components**, la structure du dossier `app/` (`layout.tsx` et `page.tsx`), ainsi qu’un petit projet réel entièrement testé.
+
+## Pourquoi apprendre Next.js App Router dès le départ ?
+
+L’**App Router** repose sur les fonctionnalités modernes de React telles que les **React Server Components**, le **Streaming** et **Suspense**, permettant d’exécuter la majorité de votre code côté serveur plutôt que d’envoyer de lourds bundles JavaScript au navigateur.
+
+En commençant directement avec `app/` au lieu de l’ancien `pages/`, vous adoptez d’emblée les bonnes pratiques : layouts imbriqués persistants, chargement de données côté serveur et séparation nette entre code serveur et interactivité navigateur.
+
+De plus, Next.js 16 utilise **Turbopack** comme bundler par défaut pour `next dev` et `next build`, ce qui accélère le démarrage local et les reconstructions.
+
+## Prérequis et création d’un nouveau projet Next.js
+
+Selon la documentation officielle d’installation Next.js, votre machine (macOS, Windows incluant WSL ou Linux) nécessite :
+
+- **Node.js :** version **20.9** ou supérieure au minimum.
+- **TypeScript :** version **5.1.0** ou supérieure lors de l’utilisation de TypeScript.
+- Un éditeur de code comme Visual Studio Code et un terminal.
+
+### Démarrage rapide avec `create-next-app`
+
+La méthode la plus rapide consiste à utiliser l’option `--yes`, qui configure automatiquement **TypeScript**, **Tailwind CSS**, **ESLint**, **App Router** et **Turbopack**, avec l’alias `@/*` et sans dossier `src/` par défaut :
+
+```bash
+npx create-next-app@latest my-app --yes
+cd my-app
+npm run dev
+```
+
+Pour personnaliser chaque option manuellement (choisir Biome au lieu d’ESLint, activer React Compiler, utiliser un dossier `src/` ou activer Cache Components), lancez la commande interactive sans `--yes` :
+
+```bash
+npx create-next-app@latest
+```
+
+L’exécution de `npm run dev` lance le serveur local sur `http://localhost:3000` avec **Turbopack** par défaut. Si vous avez besoin de Webpack, Next.js propose les options `next dev --webpack` et `next build --webpack`.
+
+## Structure des dossiers et fichiers clés de l’App Router
+
+L’App Router repose sur un routage basé sur les dossiers : chaque dossier dans `app/` correspond à un segment d’URL, et une route ne devient accessible qu’en présence d’un fichier `page.tsx` (ou `route.ts` pour un point d’API).
+
+```text
+my-app/
+├── app/
+│   ├── layout.tsx          # Root Layout (doit contenir <html> et <body>)
+│   ├── page.tsx            # Page d'accueil (/)
+│   ├── globals.css         # Feuille de styles globale Tailwind CSS
+│   ├── loading.tsx         # Interface de chargement automatique (Suspense)
+│   ├── error.tsx           # Gestion des erreurs par segment
+│   ├── not-found.tsx       # Page 404 personnalisée
+│   └── about/
+│       └── page.tsx        # Route imbriquée (/about)
+├── components/             # Composants UI réutilisables
+├── lib/                    # Accès aux données et utilitaires
+├── public/                 # Fichiers statiques comme les images (/images/...)
+├── proxy.ts                # Proxy de requêtes Next.js
+├── next.config.ts          # Configuration Next.js
+└── tsconfig.json           # Configuration TypeScript
+```
+
+### Rôle de `layout.tsx` par rapport à `page.tsx`
+
+- **`app/layout.tsx` (Root Layout) :** obligatoire à la racine de `app/`. Il enveloppe toute l’application, doit retourner `<html>` et `<body>`, et conserve son état sans être ré-exécuté lors de la navigation entre les pages enfants.
+- **`page.tsx` :** définit le contenu propre à une URL comme `/` ou `/about`. Vous pouvez également ajouter un `layout.tsx` imbriqué dans une sous-route (par exemple `app/blog/layout.tsx`) pour partager un menu ou une barre latérale uniquement dans cette section.
+
+### Conventions de routage et hiérarchie des composants
+
+Lors du rendu d’une route, Next.js imbrique automatiquement les fichiers spéciaux dans cet ordre : `layout` → `template` → `error` → `loading` → `not-found` → `page`. Vous disposez aussi de conventions d’organisation pratiques :
+
+- **Routes dynamiques :** `[slug]` pour un segment dynamique, ou `[...slug]` pour capturer plusieurs segments.
+- **Groupes de routes :** dossiers entre parenthèses comme `(marketing)` pour organiser vos fichiers sans modifier l’URL.
+- **Dossiers privés :** dossiers préfixés par `_` comme `_components`, totalement exclus du routage.
+
+## Server Components vs Client Components
+
+Dans l’App Router, **tous les composants sont des Server Components par défaut**. Ils s’exécutent uniquement sur le serveur et n’alourdissent pas le JavaScript envoyé au navigateur.
+
+Pour déclarer un **Client Component**, placez la directive `'use client'` tout en haut du fichier, avant les `import`. Cette directive crée une **frontière (Boundary)** : les modules importés directement par ce fichier entrent dans le bundle client, tandis que des Server Components passés via `children` continuent de s’exécuter côté serveur.
+
+### Tableau comparatif : quand utiliser chaque type ?
+
+| Besoin / Capacité | Server Components (Par défaut) | Client Components (`'use client'`) |
+| :--- | :--- | :--- |
+| Charger des données depuis une base ou une API interne | Idéal (au plus près de la source) | Moins adapté directement (requête HTTP navigateur) |
+| Utiliser des clés API et secrets (`process.env`) | Sûr (jamais exposés au navigateur) | Non sûr (seules les variables `NEXT_PUBLIC_` sont visibles) |
+| État local et événements (`useState`, `onClick`, `onChange`) | Non pris en charge | Idéal |
+| Cycle de vie et hooks personnalisés (`useEffect`) | Non pris en charge | Idéal |
+| APIs du navigateur (`window`, `localStorage`, `geolocation`) | Indisponible côté serveur | Idéal |
+| Poids dans le bundle JavaScript client | Nul pour le code serveur | Ajouté au bundle client |
+| Premier affichage (FCP) et Streaming | Rapide avec streaming progressif | Nécessite téléchargement et hydratation JS |
+
+### Deux règles d’or pour bien démarrer
+
+1. **Placez `'use client'` au plus bas de l’arbre :** gardez vos layouts et pages en Server Components, et n’appliquez `'use client'` qu’aux petits composants interactifs (formulaire, filtres, liste interactive).
+2. **Transférez uniquement des props sérialisables :** les props transmises d’un Server Component vers un Client Component passent par le **RSC Payload**. N’envoyez que des données simples (chaînes, nombres, tableaux, objets simples) et uniquement les champs nécessaires.
+
+<ProductPromoCard productId="nextjs-security-auth-starter-kit" variant="inline" />
+
+## Projet pratique étape par étape : tableau de tâches Next.js
+
+Pour mettre ces principes en pratique, construisons un petit **tableau de tâches Next.js App Router** combinant :
+
+- Un Root Layout partagé (`app/layout.tsx`) avec navigation entre `/` et `/about`.
+- Un chargement de données côté serveur dans `lib/tasks.ts` et `app/page.tsx` (**Server Component**).
+- Un **Client Component** interactif (`components/TaskBoard.tsx`) pour ajouter des tâches, cocher leur avancement et filtrer la liste.
+
+Tous les extraits ci-dessous ont été compilés et testés sur **Next.js 16.5.3** et **TypeScript** (`npm run build` et `tsc --noEmit` réussis sans erreur).
+
+### Étape 1 : Définir les types et les données serveur dans `lib/tasks.ts`
+
+```ts
+export interface TaskItem {
+  id: string;
+  title: string;
+  tag: 'Server' | 'Client' | 'Routing';
+  done: boolean;
+}
+
+export async function getInitialTasks(): Promise<TaskItem[]> {
+  return [
+    {
+      id: '1',
+      title: 'إنشاء Root Layout في app/layout.tsx',
+      tag: 'Routing',
+      done: true,
+    },
+    {
+      id: '2',
+      title: 'جلب البيانات داخل Server Component في app/page.tsx',
+      tag: 'Server',
+      done: true,
+    },
+    {
+      id: '3',
+      title: 'بناء واجهة التصفية وإضافة المهام باستخدام use client',
+      tag: 'Client',
+      done: false,
+    },
+  ];
+}
+```
+
+### Étape 2 : Configurer le Root Layout dans `app/layout.tsx`
+
+```tsx
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'لوحة مهام Next.js App Router',
+  description: 'تطبيق عملي يشرح Server و Client Components في Next.js App Router',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="ar" dir="rtl">
+      <body className="min-h-screen bg-[#0B0F19] text-slate-200 antialiased">
+        <header className="border-b border-slate-800 bg-[#0F172A]/90">
+          <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
+            <span className="font-bold text-emerald-400">Next.js App Router Demo</span>
+            <div className="flex items-center gap-4 text-sm">
+              <Link href="/" className="text-slate-100 hover:text-sky-400">
+                الرئيسية
+              </Link>
+              <Link href="/about" className="text-slate-400 hover:text-sky-400">
+                عن المشروع
+              </Link>
+            </div>
+          </nav>
+        </header>
+        <main className="mx-auto max-w-3xl px-4 py-10">{children}</main>
+      </body>
+    </html>
+  );
+}
+```
+
+### Étape 3 : Créer le Client Component `components/TaskBoard.tsx`
+
+```tsx
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import type { TaskItem } from '@/lib/tasks';
+
+type FilterMode = 'all' | 'pending' | 'done';
+
+export function TaskBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
+  const [tasks, setTasks] = useState<TaskItem[]>(initialTasks);
+  const [filter, setFilter] = useState<FilterMode>('all');
+  const [newTitle, setNewTitle] = useState('');
+
+  const filteredTasks = tasks.filter((task) => {
+    if (filter === 'done') return task.done;
+    if (filter === 'pending') return !task.done;
+    return true;
+  });
+
+  function handleAddTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = newTitle.trim();
+    if (!trimmed) return;
+
+    setTasks((prev) => [
+      { id: String(Date.now()), title: trimmed, tag: 'Client', done: false },
+      ...prev,
+    ]);
+    setNewTitle('');
+  }
+
+  function toggleTask(id: string) {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task
+      )
+    );
+  }
+
+  const completedCount = tasks.filter((task) => task.done).length;
+
+  return (
+    <div className="space-y-5 rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+      <form onSubmit={handleAddTask} className="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="text"
+          value={newTitle}
+          onChange={(e) => setNewTitle(e.target.value)}
+          placeholder="أضف مهمة تعلم جديدة..."
+          className="flex-1 rounded-xl border border-slate-700 bg-[#0B0F19] px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="cursor-pointer rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-[#0B0F19] transition hover:bg-emerald-400"
+        >
+          إضافة مهمة
+        </button>
+      </form>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div className="flex gap-2">
+          {(
+            [
+              { id: 'all', label: 'الكل' },
+              { id: 'pending', label: 'قيد التنفيذ' },
+              { id: 'done', label: 'مكتملة' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFilter(item.id)}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                filter === item.id
+                  ? 'bg-emerald-500 text-[#0B0F19]'
+                  : 'border border-slate-700 text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-slate-400">
+          المنجز: {completedCount} / {tasks.length}
+        </span>
+      </div>
+
+      <ul className="space-y-3">
+        {filteredTasks.map((task) => (
+          <li
+            key={task.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0B0F19]/80 px-4 py-3"
+          >
+            <label className="flex cursor-pointer items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={task.done}
+                onChange={() => toggleTask(task.id)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              <span className={task.done ? 'text-slate-500 line-through' : 'text-slate-100'}>
+                {task.title}
+              </span>
+            </label>
+            <span
+              dir="ltr"
+              className="rounded-md border border-sky-400/20 bg-sky-400/10 px-2 py-0.5 font-mono text-xs text-sky-400"
+            >
+              {task.tag}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+### Étape 4 : Relier la page serveur `app/page.tsx` et la route `/about`
+
+```tsx
+import { TaskBoard } from '@/components/TaskBoard';
+import { getInitialTasks } from '@/lib/tasks';
+
+export default async function HomePage() {
+  const initialTasks = await getInitialTasks();
+
+  return (
+    <section className="space-y-6">
+      <div className="space-y-2">
+        <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+          Server Component → Client Component
+        </span>
+        <h1 className="text-3xl font-bold text-slate-50">
+          لوحة مهام تعلم Next.js App Router
+        </h1>
+        <p className="text-slate-400">
+          تم جلب المهام الأولية على السيرفر داخل <code dir="ltr" className="text-sky-400">app/page.tsx</code> وتمريرها إلى مكون عميل تفاعلي.
+        </p>
+      </div>
+
+      <TaskBoard initialTasks={initialTasks} />
+    </section>
+  );
+}
+```
+
+Ajoutez ensuite une seconde route dans `app/about/page.tsx`, qui hérite automatiquement de la barre de navigation de `app/layout.tsx` :
+
+```tsx
+import Link from 'next/link';
+
+export default function AboutPage() {
+  return (
+    <section className="space-y-4 rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+      <h1 className="text-2xl font-bold text-slate-50">عن المشروع التطبيقي</h1>
+      <p className="text-sm leading-relaxed text-slate-300">
+        هذا المسار (<code dir="ltr" className="text-sky-400">/about</code>) أُنشئ تلقائياً بمجرد إضافة الملف{' '}
+        <code dir="ltr" className="text-sky-400">app/about/page.tsx</code> مع مشاركة نفس{' '}
+        <code dir="ltr" className="text-sky-400">app/layout.tsx</code>.
+      </p>
+      <Link
+        href="/"
+        className="inline-block text-sm font-medium text-sky-400 hover:underline"
+      >
+        العودة إلى لوحة المهام
+      </Link>
+    </section>
+  );
+}
+```
+
+### Résultat réel après lancement
+
+Après `npm run build` puis `npm run start`, l’application affiche immédiatement les tâches chargées côté serveur, gère l’ajout et le filtrage côté client et navigue vers `/about` sans aucune erreur console :
+
+![Capture d’écran réelle de l’application de démonstration Next.js App Router affichant les tâches chargées par un Server Component ainsi que le formulaire d’ajout et les filtres interactifs d’un Client Component](/images/nextjs-app-router-demo.png)
+
+## Erreurs fréquentes à éviter au début
+
+- **Placer `'use client'` en haut de `app/layout.tsx` ou `app/page.tsx` :** cela annule les bénéfices des Server Components en envoyant les modules importés dans le bundle client.
+- **Lire des variables secrètes côté client :** Next.js n’expose au navigateur que les variables préfixées par `NEXT_PUBLIC_`. La documentation officielle recommande le paquet `server-only` pour empêcher l’import accidentel de code serveur sensible.
+- **Confondre routage et sécurité complète :** dès que vous passez en production avec des utilisateurs et des APIs, il faut sécuriser les sessions, les rôles, le rate limiting et la validation des variables d’environnement.
+
+<AdSlot slot="in-article" />
+
+## Conclusion et étape suivante
+
+Vous maîtrisez maintenant les bases concrètes de Next.js App Router : installation avec `create-next-app`, conventions `layout.tsx` et `page.tsx`, distinction entre Server et Client Components, et mise en œuvre dans un projet testé.
+
+Lorsque vous serez prêt à sécuriser une application Next.js en production (sessions, RBAC, rate limiting et validation Zod), découvrez le **Next.js Security & Auth Starter Kit** ci-dessous.
+
+## Sources officielles
+
+Toutes les versions, exigences et règles d’architecture de ce guide ont été vérifiées sur la documentation officielle de Next.js (`v16.5.3`) le **2026-12-23** :
+
+- [Next.js Docs — Installation](https://nextjs.org/docs/app/getting-started/installation)
+- [Next.js Docs — Project Structure and Organization](https://nextjs.org/docs/app/getting-started/project-structure)
+- [Next.js Docs — Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)

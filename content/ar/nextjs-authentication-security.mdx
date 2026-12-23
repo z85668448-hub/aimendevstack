@@ -1,0 +1,294 @@
+---
+title: "المصادقة والأمان في Next.js 16: لماذا لا يكفي proxy.ts وحدَه أبداً؟"
+description: "دليل هندسي متكامل لتأمين تطبيقات Next.js الحديثة عبر الجمع بين التوجيه التفاؤلي في proxy.ts وطبقة وصول بيانات صارمة (DAL) تفرض التحقق من المصادقة والصلاحيات مباشرة بجانب البيانات وServer Actions."
+date: "2026-12-20"
+category: "الأمان والمصادقة"
+readingTime: "8 دقائق"
+slug: "nextjs-authentication-security"
+linkedProductId: "nextjs-security-auth-starter-kit"
+---
+
+عندما تبدأ الفرق ببناء تطبيقات App Router في Next.js 16، يظهر خطأ معماري شائع بسرعة كبيرة: التعامل مع ملف `proxy.ts` باعتباره الجدار الأمني الوحيد الذي يحمي التطبيق بأكمله.
+
+قد تبدو الفكرة أنيقة في البداية — اعتراض الطلبات الواردة إلى `/dashboard/*`، التحقق من وجود كوكي للجلسة، ثم إعادة توجيه المستخدم غير المسجّل إلى `/login`. **لكن في بيئات الإنتاج، الاعتماد على `proxy.ts` وحده يُعد نمطاً خطيراً يترك Server Actions وRoute Handlers واستعلامات البيانات المتداخلة عرضة للثغرات.**
+
+في هذا الدليل العملي، سنبني معمارية مصادقة متعددة الطبقات لـ Next.js 16 تضع **التحقق من الهوية والصلاحيات مباشرة بجانب الوصول إلى البيانات** باستخدام نمط **طبقة وصول البيانات (Data Access Layer — DAL)**.
+
+## لماذا يُعد `proxy.ts` طبقة توجيه تفاؤلية فقط؟
+
+يعمل ملف `proxy.ts` في Next.js 16 على حدود الطلب قبل تصيير المسار. وهو مثالي لقرارات التوجيه الخفيفة مثل تحديد اللغة وإعادة التوجيه السريع عند غياب كوكي الجلسة بشكل واضح.
+
+ومع ذلك، يجب **ألا يكون `proxy.ts` أبداً** هو الحد الأمني الوحيد للمصادقة أو الصلاحيات، وذلك للأسباب التالية:
+
+- **تجنّب استعلامات قاعدة البيانات عند حدود التوجيه:** تنفيذ تحقق ثقيل من الجلسة أو قراءة الأدوار داخل `proxy.ts` يضيف زمن استجابة لكل طلب مطابق ويربط التوجيه مباشرة بتوافر قاعدة البيانات.
+- **تغطية غير شاملة لسطح الهجوم:** يمكن استدعاء Server Actions أو Route Handlers جديدة عبر طلبات POST مباشرة حتى لو لم يشملها تعبير `matcher` في `proxy.ts`.
+- **غياب الصلاحيات على مستوى الموارد (Resource-Level Authorization):** يعرف `proxy.ts` رابط الصفحة فقط، لكنه لا يعرف ما إذا كان المستخدم `userId: 42` يملك فعلاً المشروع `projectId: 901` أو يمتلك دور `admin` لتعديل السجل.
+
+> تعامل مع `proxy.ts` بصفته **طبقة لتحسين تجربة المستخدم** عبر إعادة التوجيه السريع، وتعامل مع **طبقة وصول البيانات (DAL)** بصفتها الجدار الأمني الحقيقي.
+
+إليك مثالاً منضبطاً ومقصوداً لبساطته لملف `proxy.ts` في Next.js 16:
+
+```ts
+import { NextResponse, type NextRequest } from 'next/server';
+
+const PROTECTED_PREFIXES = ['/dashboard', '/settings', '/billing'] as const;
+const SESSION_COOKIE_NAME = '__Host-app_session';
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export function proxy(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+
+  if (!isProtectedPath(pathname)) {
+    return NextResponse.next();
+  }
+
+  // تحقق تفاؤلي فقط لوجود الكوكي بغرض إعادة التوجيه السريع.
+  // التحقق التشفيري الفعلي وفحص الصلاحيات يتمّان داخل lib/dal.ts.
+  const hasSessionCookie = Boolean(
+    request.cookies.get(SESSION_COOKIE_NAME)?.value
+  );
+
+  if (!hasSessionCookie) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = '/login';
+    loginUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/dashboard/:path*', '/settings/:path*', '/billing/:path*'],
+};
+```
+
+لاحظ ما يتجنبه هذا الملف عن عمد: فهو لا يثق بمحتوى الكوكي، ولا يستعلم من قاعدة البيانات، ولا يفترض أن كل مسار خلفه آمن تلقائياً.
+
+## نمط طبقة وصول البيانات (Data Access Layer — DAL)
+
+تقوم **طبقة وصول البيانات (DAL)** بمركزة جميع عمليات القراءة والتعديل الحساسة على قاعدة البيانات داخل وحدات مخصصة للخادم فقط (مثل `lib/dal.ts`). وكل دالة تُرجع بيانات خاصة أو تُعدّل حالة النظام تفرض التحقق من الجلسة **وفحص الصلاحيات والملكية** مباشرة قبل ملامسة قاعدة البيانات.
+
+أهم خصائص طبقة DAL جاهزة للإنتاج:
+
+1. **موسومة بـ `server-only`:** تمنع استيرادها عن طريق الخطأ داخل أي مكوّن عميل (Client Component).
+2. **تخزين مؤقت على مستوى الطلب عبر React `cache()`:** استدعاء `verifySession()` في التخطيط والصفحة والمكوّنات الفرعية يتحقق من توكن الجلسة مرة واحدة فقط لكل طلب HTTP.
+3. **إرجاع كائنات DTO محدّدة بدقة:** تُرجع فقط الحقول التي تحتاجها الواجهة، ولا تُسرّب أبداً تجزئات كلمات المرور أو الرموز الداخلية.
+4. **فرض الأدوار والملكية:** تتحقق من *هوية المستخدم* (Authentication) ومن *أحقيته في الوصول إلى هذا السجل تحديداً* (Authorization).
+
+### بناء `lib/dal.ts` باستخدام React `cache()`
+
+إليك تطبيقاً عملياً منظّماً لطبقة DAL بـ TypeScript صارم:
+
+```ts
+import 'server-only';
+
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { decryptAndVerifySessionToken } from '@/lib/session';
+import { db } from '@/lib/db';
+
+export type UserRole = 'member' | 'admin';
+
+export interface VerifiedSession {
+  readonly userId: string;
+  readonly role: UserRole;
+  readonly expiresAt: number;
+}
+
+export interface ProjectSummaryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly ownerId: string;
+  readonly updatedAt: string;
+}
+
+const SESSION_COOKIE_NAME = '__Host-app_session';
+
+/**
+ * مخزّنة مؤقتاً لكل طلب عبر React cache().
+ * تتحقق دائماً من التوقيع التشفيري، صلاحية الوقت، وحالة إلغاء الجلسة على الخادم.
+ */
+export const verifySession = cache(async (): Promise<VerifiedSession> => {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+
+  if (!rawToken) {
+    redirect('/login');
+  }
+
+  const session = await decryptAndVerifySessionToken(rawToken);
+
+  if (!session || session.expiresAt <= Date.now()) {
+    redirect('/login');
+  }
+
+  return session;
+});
+
+/**
+ * تفرض المصادقة والملكية مباشرة بجانب استعلام قاعدة البيانات.
+ */
+export async function getProjectForCurrentUser(
+  projectId: string
+): Promise<ProjectSummaryDto | null> {
+  const session = await verifySession();
+
+  const record = await db.projects.findFirst({
+    where: {
+      id: projectId,
+      // فرض الصلاحية مباشرة داخل شرط الاستعلام:
+      ...(session.role === 'admin' ? {} : { ownerId: session.userId }),
+    },
+    select: {
+      id: true,
+      name: true,
+      ownerId: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!record) {
+    return null;
+  }
+
+  return {
+    id: record.id,
+    name: record.name,
+    ownerId: record.ownerId,
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+```
+
+بما أن `getProjectForCurrentUser` تستدعي `verifySession()` وتقصر الاستعلام على `ownerId` مباشرة، يصبح من **المستحيل** نسيان فحص الأمان حتى لو تم نقل الصفحة إلى مسار جديد خارج تغطية `proxy.ts`.
+
+<ProductPromoCard productId="nextjs-security-auth-starter-kit" variant="inline" />
+
+## تأمين Server Components وServer Actions
+
+بمجرد اعتماد طبقة DAL، تتحول مكوّنات الخادم (Server Components) وإجراءات الخادم (Server Actions) إلى طبقات تنسيق نظيفة وسهلة التدقيق لا تتصل بقاعدة البيانات بشكل مباشر.
+
+### قراءة البيانات المحمية داخل Server Component
+
+```tsx
+import { notFound } from 'next/navigation';
+import { getProjectForCurrentUser } from '@/lib/dal';
+
+interface ProjectPageProps {
+  params: Promise<{ projectId: string }>;
+}
+
+export default async function ProjectPage({ params }: ProjectPageProps) {
+  const { projectId } = await params;
+
+  // التحقق من الجلسة والملكية يتم داخل DAL قبل خروج أي بيانات من الخادم
+  const project = await getProjectForCurrentUser(projectId);
+
+  if (!project) {
+    notFound();
+  }
+
+  return (
+    <section>
+      <h1>{project.name}</h1>
+      <p>آخر تحديث: {project.updatedAt}</p>
+    </section>
+  );
+}
+```
+
+### فرض الصلاحيات داخل Server Actions
+
+تعمل Server Actions في الخلفية كنقاط نهاية HTTP POST عامة؛ يمكن لأي طرف إرسال طلب مباشر إليها بمدخلات مخصّصة. لذلك **يجب أن يعيد كل Server Action التحقق من الجلسة، والتحقق الصارم من المدخلات، وفرض الملكية أو الدور داخل الإجراء نفسه**:
+
+```ts
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { verifySession } from '@/lib/dal';
+import { db } from '@/lib/db';
+
+export interface RenameProjectResult {
+  readonly ok: boolean;
+  readonly error?: string;
+}
+
+export async function renameProjectAction(
+  projectId: string,
+  rawName: string
+): Promise<RenameProjectResult> {
+  // 1. التحقق من المصادقة داخل Server Action
+  const session = await verifySession();
+
+  // 2. التحقق الصارم من المدخلات غير الموثوقة
+  const trimmedName = rawName.trim();
+  if (!projectId || trimmedName.length < 3 || trimmedName.length > 80) {
+    return { ok: false, error: 'يجب أن يتراوح اسم المشروع بين 3 و80 حرفاً.' };
+  }
+
+  // 3. فرض الملكية أو دور المدير مباشرة في استعلام التحديث
+  const updated = await db.projects.updateMany({
+    where: {
+      id: projectId,
+      ...(session.role === 'admin' ? {} : { ownerId: session.userId }),
+    },
+    data: { name: trimmedName },
+  });
+
+  if (updated.count === 0) {
+    return { ok: false, error: 'المشروع غير موجود أو لا تملك صلاحية تعديله.' };
+  }
+
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  return { ok: true };
+}
+```
+
+## تحصين كوكيز الجلسة وقناة النقل
+
+حتى أفضل طبقة DAL يمكن إضعافها إذا كانت إعدادات الكوكيز متساهلة. عند إنشاء كوكي الجلسة بعد تسجيل الدخول، احرص دائماً على تفعيل السمات التالية:
+
+- `httpOnly: true` — يمنع JavaScript (`document.cookie`) من قراءة توكن الجلسة في حال حدوث هجوم XSS.
+- `secure: true` — يضمن إرسال الكوكي حصرياً عبر بروتوكول HTTPS.
+- `sameSite: 'lax'` (أو `'strict'` للوحات الإدارة الحساسة) — يحدّ بفعالية من هجمات CSRF.
+- البادئة `__Host-` — تضمن ربط الكوكي بالنطاق الدقيق فقط مع `Path=/` دون إمكانية تجاوز `Domain`.
+
+| الطبقة الأمنية | المسؤولية الأساسية | هل تكفي وحدها كحد مصادقة؟ |
+| --- | --- | --- |
+| `proxy.ts` | إعادة التوجيه التفاؤلي، تحديد اللغة، وترويسات خفيفة | **لا** |
+| طبقة الوصول للبيانات (`lib/dal.ts`) | التحقق التشفيري من الجلسة، الصلاحيات، الملكية، وتصفية DTO | **نعم (الحد الأساسي)** |
+| Server Actions وRoute Handlers | التحقق من المدخلات، تقييد المعدل، واستدعاء حراس DAL | **إلزامية إلى جانب DAL** |
+| خصائص كوكيز الجلسة | حماية سرية التوكن أثناء النقل وداخل المتصفح | **طبقة دفاع أساسية** |
+
+<AdSlot slot="in-article" />
+
+## قائمة تدقيق أمان المصادقة قبل الإنتاج
+
+قبل إطلاق تطبيق Next.js 16 يعتمد على المصادقة إلى بيئة الإنتاج، راجع كل بند في القائمة التالية:
+
+<details>
+<summary>افتح قائمة تدقيق أمان المصادقة في Next.js للإنتاج (10 فحوصات أساسية)</summary>
+
+- **عزل DAL:** جميع استعلامات البيانات الحساسة تعيش داخل وحدات `server-only` وتستدعي `verifySession()` قبل التنفيذ.
+- **عدم الاكتفاء بالتوجيه:** ملف `proxy.ts` مخصّص لإعادة التوجيه التفاؤلي فقط ولا يُعتمد عليه كضمان للصلاحيات.
+- **التخزين المؤقت للطلب:** دالة `verifySession()` مغلفة بـ React `cache()` لتجنّب تكرار التحقق في المكوّنات المتداخلة.
+- **حماية Server Actions:** كل إجراء `'use server'` يتحقق من الهوية والمدخلات وملكية المورد بشكل مستقل.
+- **مخرجات DTO آمنة:** مكوّنات الخادم تمرّر كائنات محدودة وواضحة فقط إلى مكوّنات العميل دون تسريب نماذج قاعدة البيانات الخام.
+- **تحصين الكوكيز:** كوكيز الجلسة تستخدم `httpOnly: true` و`secure: true` و`sameSite: 'lax'` ومدة صلاحية صريحة مع بادئة `__Host-`.
+- **تدوير الجلسات وإلغاؤها:** يتم تدوير معرّف الجلسة عند تسجيل الدخول أو ترقية الصلاحيات، مع إمكانية إبطالها من الخادم عند تسجيل الخروج.
+- **منع إعادة التوجيه المفتوح:** فحص أي معامل `?next=` للسماح بالمسارات النسبية الداخلية فقط (التي تبدأ بـ `/` ولا تبدأ بـ `//`).
+- **تقييد معدل الطلبات (Rate Limiting):** حماية نقاط تسجيل الدخول واستعادة كلمة المرور على مستوى عنوان IP والحساب.
+- **TypeScript صارم:** خلو أنواع الجلسة والصلاحيات من `any` بحيث يكتشف المترجم أي فحص مفقود مبكراً.
+
+</details>
+
+## الخلاصة
+
+الأمان في Next.js 16 ليس ملفاً واحداً على حدود الشبكة، بل معمارية متدرّجة الطبقات. اترك `proxy.ts` يحافظ على سرعة التوجيه التفاؤلي، وضع ضمانات المصادقة والصلاحيات الحقيقية داخل **طبقة وصول بيانات (`lib/dal.ts`)** مخزّنة مؤقتاً لكل طلب وملاصقة تماماً لكل عملية قراءة أو تعديل للبيانات.
