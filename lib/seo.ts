@@ -18,6 +18,10 @@ export const DEFAULT_OG_IMAGE_PATH = '/images/aimen-dev-stack-og.jpg';
 export const DEFAULT_OG_IMAGE_WIDTH = 1024;
 export const DEFAULT_OG_IMAGE_HEIGHT = 768;
 
+const GOOGLE_SITE_VERIFICATION =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+  'U5QfcOVUJjUmA9HROqhzhIdrxyE0MNDXqTCpRD9w3cw';
+
 const LOCAL_FALLBACK_URL = 'http://localhost:3000';
 
 function normalizeOrigin(rawValue: string | undefined): string | null {
@@ -187,6 +191,9 @@ export function buildPageMetadata(options: BuildPageMetadataOptions): Metadata {
     title,
     description,
     alternates,
+    verification: {
+      google: GOOGLE_SITE_VERIFICATION,
+    },
     openGraph,
     twitter: {
       card: 'summary_large_image',
