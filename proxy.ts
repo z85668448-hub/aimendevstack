@@ -20,6 +20,7 @@ const EXCLUDED_EXACT_PATHS = new Set<string>([
 
 const EXCLUDED_PREFIXES: readonly string[] = [
   '/_next',
+  '/_vercel',
   '/api',
   '/icon',
   '/apple-icon',
@@ -117,6 +118,6 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    '/((?!_next|api|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|icon|apple-icon|manifest\\.webmanifest|opengraph-image|twitter-image|.*\\.[^/]+$).*)',
+    '/((?!_next|_vercel|api|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|icon|apple-icon|manifest\\.webmanifest|opengraph-image|twitter-image|.*\\.[^/]+$).*)',
   ],
 };

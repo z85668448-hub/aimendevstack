@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Cairo, Inter, JetBrains_Mono } from 'next/font/google';
 import { notFound } from 'next/navigation';
+import { Analytics } from '@vercel/analytics/next';
 import { AdSenseScript } from '@/components/AdSenseScript';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
@@ -104,6 +105,7 @@ export default async function LocaleLayout({
 
         <Footer locale={locale} dictionary={dictionary} />
         <AdSenseScript />
+        <Analytics />
       </body>
     </html>
   );
