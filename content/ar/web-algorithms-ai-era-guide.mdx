@@ -1,0 +1,329 @@
+---
+title: "أهم 10 خوارزميات يحتاجها كل مبرمج ويب في عصر الذكاء الاصطناعي (مع البرومبتات الجاهزة)"
+description: "دليل عملي شامل لمطوري الويب يجمع أهم 10 خوارزميات لاكتشاف أخطاء الكود المولّد بالذكاء الاصطناعي وتحسين الأداء والأمان والبحث الذكي، مع أمثلة كود قبل وبعد وبرومبتات جاهزة للنسخ."
+date: "2026-12-23"
+category: "تطوير الويب"
+readingTime: "10 دقائق"
+slug: "web-algorithms-ai-era-guide"
+linkedProductId: "nextjs-security-auth-starter-kit"
+draft: false
+---
+
+لم تعد المشكلة اليوم في **كتابة الكود**؛ فأدوات مثل ChatGPT وCursor وGemini تستطيع توليد واجهة كاملة أو نقطة API في ثوانٍ معدودة. المشكلة الحقيقية تبدأ بعد النشر: صفحة فلترة تتجمّد عند أول ألف مستخدم، فاتورة API ترتفع فجأة بسبب طلبات متكررة، أو بحث لا يعيد نتائج لأن المستخدم كتب مرادفاً مختلفاً.
+
+السبب بسيط: الذكاء الاصطناعي يميل غالباً إلى كتابة **أسرع حل يعمل أمامك الآن**، لا **الأسرع أو الأكثر أماناً عند التوسّع**. وهنا تظهر القيمة الحقيقية لفهم الخوارزميات وهياكل البيانات؛ ليس لحفظها نظرياً، بل لتملك «راداراً هندسياً» يمكّنك من مراجعة كود الـ AI وتوجيهه بسطر واحد لكتابة كود إنتاجي متين.
+
+في هذا الدليل الشامل، نجمع لك خلاصة الحلقات العشر من سلسلة **خوارزميات الويب × AI** بالترتيب، مع الفخ الشائع، مثال الكود (قبل وبعد)، والبرومبت الذهبي الذي يمكنك نسخه مباشرة في مشاريعك.
+
+## نظرة سريعة على الخوارزميات العشر
+
+| # | الخوارزمية / المفهوم | المشكلة الواقعية في الويب | الأثر العملي |
+| :--- | :--- | :--- | :--- |
+| 01 | **Big O Notation** | بطء مفاجئ وتجمّد المتصفح مع نمو البيانات | كشف تعقيد `O(n²)` قبل النشر |
+| 02 | **Hash Maps & Sets** | ربط وفلترة المصفوفات بحلقات متداخلة | تسريع الوصول إلى `O(1)` فوري |
+| 03 | **Debounce & Throttle** | إرسال عشرات طلبات الـ API أثناء الكتابة أو التمرير | تقليل ضغط السيرفر حتى 90% |
+| 04 | **Memoization & LRU Cache** | تكرار نفس الحسابات واستعلامات القاعدة | استجابة بمللي ثانية (`Cache Hit`) |
+| 05 | **Binary Search & Indexes** | قراءة الجداول كاملة (`Full Table Scan`) | البحث في مليون صف بـ 20 خطوة |
+| 06 | **Tree Traversal (DFS & BFS)** | انهيار الذاكرة في التعليقات والقوائم المتداخلة | تفادي `Stack Overflow` بأمان |
+| 07 | **Sliding Window & Cursor** | تباطؤ التمرير اللانهائي في الصفحات العميقة | سرعة ثابتة من الصفحة 1 حتى 1000 |
+| 08 | **Rate Limiting (Token Bucket)** | استنزاف مفاتيح الـ AI وهجمات البوتات | حماية فورية برمز `429` |
+| 09 | **Trie (Prefix Tree)** | بطء الاقتراحات الفورية في شريط البحث | بحث يعتمد على طول الكلمة فقط `O(L)` |
+| 10 | **Cosine Similarity** | فشل البحث الحرفي في فهم معنى السؤال | بحث دلالي ذكي (`AI Semantic Search`) |
+
+## 1. Big O Notation — كيف تكشف كود الـ AI البطيء في 10 ثوانٍ؟
+
+**فخ الذكاء الاصطناعي:** عندما تطلب مقارنة قائمتين أو معالجة بيانات مترابطة، قد يولّد لك الـ AI حلقة داخل حلقة (`O(n²)`). على جهازك مع 20 عنصراً يبدو الكود فورياً، لكن مع 10,000 عنصر يتحوّل إلى 100 مليون عملية تجمّد المتصفح أو السيرفر.
+
+**الفكرة ببساطة:** مفهوم **Big O** لا يقيس الوقت بالثواني، بل يقيس **كيف يتضاعف عدد العمليات عندما تكبر البيانات**. ابحث دائماً عن حلول `O(1)` أو `O(log n)` أو `O(n)`، وتجنّب `O(n²)` في المسارات الحرجة.
+
+```js
+// ❌ O(n²): يتضاعف الوقت بشكل كارثي مع نمو البيانات
+for (const user of users) {
+  for (const order of orders) {
+    if (order.userId === user.id) link(user, order);
+  }
+}
+
+// ✅ O(n): تمريرة واحدة خطّية وسريعة
+const orderMap = new Map(orders.map((o) => [o.userId, o]));
+for (const user of users) {
+  const order = orderMap.get(user.id);
+  if (order) link(user, order);
+}
+```
+
+> **البرومبت الذهبي:**
+> `Analyze the time complexity of this code and optimize it to O(n) or better.`
+
+## 2. Hash Maps & Sets — نهاية فخ الحلقات المتداخلة
+
+**فخ الذكاء الاصطناعي:** أكثر نمط متكرر في كود JavaScript المولّد بالـ AI هو وضع `.find()` أو `.includes()` داخل `.map()` أو `.filter()`. هذا يعادل عملياً حلقة داخل حلقة دون أن يظهر شكل `for` التقليدي.
+
+**الفكرة ببساطة:** تخيّل البحث عن صندوق في مستودع مبعثر (مصفوفة) مقابل فتح خزانة مرقّمة بمفتاح مباشر (`Map` أو `Set`). بمجرد تحويل المصفوفة الثانية إلى `Map`، يصبح الوصول لأي عنصر فورياً بزمن ثابت `O(1)`.
+
+```js
+// ❌ يبحث من البداية مع كل مستخدم
+const enriched = users.map((u) => ({
+  ...u,
+  order: orders.find((o) => o.userId === u.id),
+}));
+
+// ✅ وصول فوري O(1) عبر Map
+const ordersByUser = new Map(orders.map((o) => [o.userId, o]));
+const enriched = users.map((u) => ({
+  ...u,
+  order: ordersByUser.get(u.id),
+}));
+```
+
+> **البرومبت الذهبي:**
+> `Replace nested loops and array lookups with a Map or Set for O(1) lookups.`
+
+## 3. Debounce & Throttle — كيف توقف نزيف طلبات الـ API؟
+
+**فخ الذكاء الاصطناعي:** يربط الـ AI دالة `fetch` مباشرةً بحدث `onChange` في شريط البحث أو حدث `scroll`. النتيجة أن كتابة كلمة من 10 أحرف تُرسل 10 طلبات متتالية للسيرفر أو لواجهة AI مدفوعة.
+
+**الفكرة ببساطة:**
+
+- **Debounce:** ينتظر توقّف المستخدم عن الكتابة لمدة محددة (مثل `300ms`) ثم يرسل طلباً واحداً فقط — مثالي لأشرطة البحث.
+- **Throttle:** يسمح بتنفيذ الدالة مرة واحدة فقط كل فترة زمنية ثابتة (مثل `100ms`) — مثالي لأحداث الـ `Scroll` و`Resize`.
+
+```js
+// ✅ Debounce بسيط ونظيف لشريط البحث
+let debounceTimer;
+searchInput.addEventListener("input", (event) => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    fetch(`/api/search?q=${encodeURIComponent(event.target.value)}`);
+  }, 300);
+});
+```
+
+> **البرومبت الذهبي:**
+> `Add a 300ms debounce to the search input and throttle the scroll listener.`
+
+## 4. Memoization & LRU Cache — لا تجعل موقعك يعيد نفس العمل
+
+**فخ الذكاء الاصطناعي:** يعيد السيرفر الاستعلام عن نفس المنتج من قاعدة البيانات عشرات المرات في الدقيقة، وتعيد الواجهة حساب نفس القوائم المفلترة مع كل إعادة تصيير (`Re-render`).
+
+**الفكرة ببساطة:** **Memoization** تحفظ نتيجة الدالة لنفس المدخلات في الواجهة، بينما **LRU Cache (Least Recently Used)** تعمل كمكتب يتّسع لعدد محدود من الملفات الأكثر استخداماً، وعند امتلائه يُخرج الأقدم استخداماً تلقائياً لحماية الذاكرة.
+
+```js
+// ✅ القراءة من الـ Cache قبل الوصول لقاعدة البيانات
+async function getProduct(id) {
+  if (lruCache.has(id)) return lruCache.get(id);
+  const product = await db.products.findUnique({ where: { id } });
+  lruCache.set(id, product);
+  return product;
+}
+```
+
+> **البرومبت الذهبي:**
+> `Implement an LRU cache with a TTL and memoize expensive computations.`
+
+## 5. Binary Search — السر وراء فهارس قواعد البيانات و`git bisect`
+
+**فخ الذكاء الاصطناعي:** عند توليد مخطط قاعدة البيانات (`Schema`)، كثيراً ما ينسى الـ AI إضافة فهارس (`Indexes`) على الأعمدة التي يُبحث بها باستمرار (مثل `email` أو `slug` أو `created_at`)، ما يجبر القاعدة على قراءة الجدول كاملاً (`Full Table Scan`).
+
+**الفكرة ببساطة:** عند البحث في بيانات مرتّبة، يقسم **Binary Search** نطاق البحث إلى النصف في كل خطوة؛ فتصل إلى عنصر واحد وسط **مليون صف في 20 خطوة فقط** (`O(log n)`). نفس الفكرة هي التي تشغّل فهارس `B-Tree` في قواعد البيانات وأداة `git bisect` التي تكشف لك الـ Commit المعطوب في ثوانٍ.
+
+```sql
+-- ❌ بدون Index: قراءة الجدول كاملاً
+SELECT * FROM users WHERE email = 'dev@example.com';
+
+-- ✅ إضافة B-Tree Index لتفعيل البحث السريع O(log n)
+CREATE INDEX idx_users_email ON users(email);
+```
+
+> **البرومبت الذهبي:**
+> `Add B-Tree indexes on frequently queried columns to prevent full table scans.`
+
+<ProductPromoCard productId="nextjs-security-auth-starter-kit" variant="inline" />
+
+## 6. Tree Traversal (DFS & BFS) — كيف يفهم المتصفح الـ DOM والتعليقات؟
+
+**فخ الذكاء الاصطناعي:** عند بناء تعليقات متداخلة أو شجرة تصنيفات عميقة، يكتب الـ AI دالة استدعاء ذاتي (`Recursion`) دون حدّ أقصى للعمق، ما قد يؤدي إلى خطأ `Maximum call stack size exceeded`.
+
+**الفكرة ببساطة:** صفحة الـ HTML نفسها شجرة (`DOM Tree`).
+
+- **DFS (Depth-First Search):** تغوص لآخر فرع قبل العودة — مناسبة لعرض المكوّنات والقوائم المتداخلة.
+- **BFS (Breadth-First Search):** تمسح الشجرة مستوى بمستوى — مثالية لإيجاد أقرب عنصر أو أقصر مسار.
+
+```js
+// ✅ Iterative DFS آمن ضد انفجار الذاكرة (Stack Overflow)
+function traverseTree(root, visit) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    visit(node);
+    if (node.children) stack.push(...node.children);
+  }
+}
+```
+
+> **البرومبت الذهبي:**
+> `Traverse this nested tree using iterative DFS/BFS to avoid stack overflow.`
+
+## 7. Sliding Window & Cursor Pagination — سر الـ Infinite Scroll السريع
+
+**فخ الذكاء الاصطناعي:** يعتمد الـ AI تلقائياً على `LIMIT / OFFSET` لبناء التصفح. لكن عند `OFFSET 10000`، تقرأ قاعدة البيانات 10,000 صف ثم تتجاهلها في كل طلب، فيتباطأ موقعك كلما نزل المستخدم للأسفل.
+
+**الفكرة ببساطة:** مثل نافذة منزلقة (`Sliding Window`) تتحرك فوق شريط بيانات وتقفز مباشرةً من آخر معرّف (`last_id`) شاهده المستخدم، مما يحافظ على سرعة ثابتة سواء كنت في الصفحة الأولى أو الصفحة الألف.
+
+```sql
+-- ❌ يتباطأ كلما زاد رقم الصفحة
+SELECT * FROM posts ORDER BY id DESC LIMIT 10 OFFSET 10000;
+
+-- ✅ Cursor Pagination: قفزة فورية وسرعة ثابتة
+SELECT * FROM posts WHERE id < :last_id ORDER BY id DESC LIMIT 10;
+```
+
+> **البرومبت الذهبي:**
+> `Replace offset pagination with cursor-based pagination using an indexed ID.`
+
+## 8. Rate Limiting (Token Bucket) — الدرع الذي يحمي مفاتيح الـ AI
+
+**فخ الذكاء الاصطناعي:** يبني لك نقاط API نظيفة وجاهزة، لكنه يتركها مفتوحة بلا سقف للطلبات. أي سكربت بسيط أو بوت يستطيع إرسال آلاف الطلبات في دقائق واستنزاف رصيدك في خدمات الـ AI أو إسقاط السيرفر.
+
+**الفكرة ببساطة:** تخيّل دلواً يمتلئ بعدد ثابت من العملات (`Tokens`) كل دقيقة؛ كل طلب يستهلك عملة، وعند فراغ الدلو يُرفض الطلب مؤقتاً برمز `429 Too Many Requests` دون المساس بالسيرفر أو ميزانيتك.
+
+```js
+// ✅ حماية نقطة API قبل استدعاء أي خدمة مدفوعة
+const { success } = await ratelimit.limit(userIp);
+if (!success) {
+  return new Response("Too Many Requests", { status: 429 });
+}
+```
+
+> **البرومبت الذهبي:**
+> `Add a Token Bucket rate limiter middleware (Upstash/Redis) on all public API routes.`
+
+## 9. Trie (Prefix Tree) — كيف تبني بحثاً فورياً مثل Google؟
+
+**فخ الذكاء الاصطناعي:** عند بناء الاقتراحات التلقائية (`Autocomplete`)، يفلتر الـ AI المصفوفة كاملة باستخدام `.filter(w => w.includes(query))` مع كل حرف، ما يسبب تقطّعاً واضحاً مع آلاف العناصر.
+
+**الفكرة ببساطة:** شجرة **Trie** تجمع الكلمات التي تشترك في البداية داخل فروع موحّدة من الجذر (`R -> e -> a -> c -> t`). بذلك يصبح وقت البحث معتمداً على **طول الكلمة المكتوبة فقط** `O(L)`، لا على حجم قاعدة الكلمات.
+
+```js
+// ❌ يفحص عشرات الآلاف من العناصر عند كل حرف
+const results = products.filter((p) => p.name.startsWith(query));
+
+// ✅ بحث فوري O(L) عبر شجرة Trie
+const results = productTrie.searchPrefix(query, { limit: 8 });
+```
+
+> **البرومبت الذهبي:**
+> `Build an autocomplete index using a Trie structure for instant prefix matching.`
+
+## 10. Cosine Similarity — كيف يعمل البحث الدلالي (AI Search) في موقعك؟
+
+**فخ الذكاء الاصطناعي:** البحث الحرفي التقليدي (`SQL LIKE`) يفشل فور اختلاف الصياغة؛ إذا بحث عميل عن «حذاء للركض» وكان المنتج مسجّلاً باسم «سنيكرز رياضي»، فسيعود المتجر بنتيجة فارغة وتخسر عملية البيع.
+
+**الفكرة ببساطة:** تحوّل نماذج الـ **Embeddings** النصوص إلى متجهات رقمية (`Vectors`) في الفضاء؛ وكلما تقارب المعنى صغرت الزاوية بين المتجهين. تحسب خوارزمية **Cosine Similarity** هذا التقارب بضرب مصفوفي فائق السرعة لتعيد أقرب النتائج معنىً حتى لو لم تتطابق كلمة واحدة.
+
+```js
+// ✅ حساب التشابه الدلالي بين متجهين مُطبّعين (L2 Normalized)
+function cosineSimilarity(vecA, vecB) {
+  let dot = 0;
+  for (let i = 0; i < vecA.length; i++) dot += vecA[i] * vecB[i];
+  return dot;
+}
+```
+
+> **البرومبت الذهبي:**
+> `Generate embeddings and rank results using cosine similarity for semantic search.`
+
+## تطبيق عملي: كيف تُصلح كود متجر إلكتروني ولّده الـ AI في 3 خطوات؟
+
+لنجرّب تطبيق ما تعلمناه على مثال واقعي يصادف كل مبرمج ويب مبتدئ. تخيّل أنك طلبت من الذكاء الاصطناعي كتابة ميزة **«شريط بحث حيّ يعرض المنتجات مع اسم فئة كل منتج»** لمتجر فيه **15,000 منتج**، فأعطاك الكود التالي:
+
+### 1. الكود المولّد بالـ AI (قبل التحسين ❌)
+
+```js
+// ❌ يعمل على 10 منتجات.. لكنه يجمّد المتصفح ويضغط السيرفر مع 15,000 منتج!
+searchInput.addEventListener("input", async (e) => {
+  const query = e.target.value;
+  const res = await fetch(`/api/products?q=${query}&offset=5000&limit=20`);
+  const { products, categories } = await res.json();
+
+  const list = products.map((product) => ({
+    ...product,
+    categoryName: categories.find((c) => c.id === product.categoryId)?.name,
+  }));
+
+  renderProducts(list);
+});
+```
+
+### 2. التشخيص السريع (4 فخاخ خوارزمية في 12 سطراً!)
+
+لو راجعت هذا الكود بعين الخوارزميات العشر، ستكتشف 4 مشاكل فورية قبل النشر:
+
+- **بدون Debounce (الحلقة #03):** كل حرف يكتبه المستخدم يطلق طلب `fetch` جديداً نحو السيرفر.
+- **بدون Cache (الحلقة #04):** إذا حذف المستخدم حرفاً أو أعاد نفس البحث، يعيد الموقع جلب نفس النتائج من السيرفر.
+- **فخ `.find` داخل `.map` (الحلقتان #01 و#02):** تعقيد `O(n × m)` يبحث في قائمة الفئات من البداية لكل منتج.
+- **استخدام `offset=5000` (الحلقة #07):** يجبر قاعدة البيانات على قراءة 5,000 صف وتجاهلها في كل طلب.
+
+### 3. البرومبت الموحّد للإصلاح والنتيجة (بعد التحسين ✅)
+
+انسخ هذا البرومبت وأعطه للـ AI مع الكود السابق:
+
+> `Optimize this search handler: add a 300ms debounce, cache repeated queries in a bounded Map, replace categories.find() inside products.map() with an O(1) Map lookup, and switch from offset pagination to cursor-based pagination.`
+
+ستحصل مباشرةً على كود احترافي سريع ومستقر:
+
+```js
+// ✅ نفس الميزة.. لكن بأداء إنتاجي سريع واستهلاك أقل بنسبة 90%
+const queryCache = new Map();
+let timer;
+
+searchInput.addEventListener("input", (e) => {
+  const query = e.target.value.trim().toLowerCase();
+  clearTimeout(timer);
+
+  timer = setTimeout(async () => {
+    if (queryCache.has(query)) {
+      return renderProducts(queryCache.get(query));
+    }
+
+    const res = await fetch(
+      `/api/products?q=${encodeURIComponent(query)}&cursor=0&limit=20`
+    );
+    const { products, categories } = await res.json();
+
+    // تحويل الفئات إلى Map للوصول الفوري O(1)
+    const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+    const list = products.map((product) => ({
+      ...product,
+      categoryName: categoryMap.get(product.categoryId) ?? "عام",
+    }));
+
+    // حفظ النتيجة في الـ Cache مع حد أقصى (LRU بسيط)
+    if (queryCache.size >= 50) {
+      const oldestKey = queryCache.keys().next().value;
+      queryCache.delete(oldestKey);
+    }
+    queryCache.set(query, list);
+
+    renderProducts(list);
+  }, 300);
+});
+```
+
+**تحدّي عملي لك الآن:** افتح آخر ملف JavaScript أو API Route ولّده لك الذكاء الاصطناعي في مشروعك، طبّق عليه خطوات التشخيص الأربع أعلاه، وشاركنا كم مشكلة خفية اكتشفتها!
+
+## قائمة تدقيق سريعة قبل نشر أي كود مولّد بالـ AI
+
+قبل أن تعتمد أي ميزة جديدة كتبها لك الذكاء الاصطناعي في مشروعك، خصّص دقيقة واحدة لهذه الأسئلة الخمسة:
+
+1. **هل توجد حلقة مخفية داخل حلقة؟** (استبدل `.find` داخل `.map` بـ `Map` أو `Set`).
+2. **هل أشرطة البحث وأحداث التمرير محمية؟** (طبّق `Debounce` و`Throttle`).
+3. **هل الأعمدة التي يُبحث بها مفهرسة وتستخدم Cursor Pagination؟** (تجنّب `Full Table Scan` و`OFFSET`).
+4. **هل نقاط الـ API العامة محمية بـ Rate Limiter؟** (أغلق باب استنزاف البوتات قبل الإطلاق).
+5. **هل تستفيد الحسابات المتكررة من الـ Cache؟** (أضف `Memoization` أو `LRU Cache`).
+
+<AdSlot slot="in-article" />
+
+## احصل على مكتبة البرومبتات التفاعلية مجاناً
+
+لجعل تطبيق هذه القواعد أسرع في عملك اليومي، جمعتُ لك **البرومبتات العشرة كاملةً بالترتيب** مع مقارنة الكود قبل وبعد وزر نسخ فوري — احفظ المقال للرجوع إليه في مشروعك القادم، وطبّق قائمة التدقيق قبل نشر أي كود مولّد بالذكاء الاصطناعي.
