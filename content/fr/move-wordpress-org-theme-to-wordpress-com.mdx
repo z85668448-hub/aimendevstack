@@ -1,0 +1,79 @@
+---
+title: "Peut-on transférer un thème WordPress.org vers WordPress.com ? Le guide complet"
+description: "Découvrez comment transférer un thème ou une boutique WooCommerce d’un WordPress auto-hébergé vers WordPress.com, les limites des offres et les alternatives."
+date: "2026-12-25"
+category: "WordPress et commerce en ligne"
+readingTime: "7 min de lecture"
+slug: "move-wordpress-org-theme-to-wordpress-com"
+linkedProductId: "wordpress-nextjs-cursor-playbook"
+draft: false
+---
+
+De nombreux propriétaires de boutiques et développeurs rencontrent la même confusion lorsqu’ils passent d’un site WordPress auto-hébergé à WordPress.com : suffit-il d’importer le thème ? Les produits et les réglages WooCommerce seront-ils transférés avec lui ? L’offre utilisée permet-elle d’installer des thèmes et extensions tiers ?
+
+La réponse dépend des éléments à transférer et de l’offre WordPress.com choisie. Par ailleurs, **WordPress.org désigne le projet logiciel WordPress et sa source de téléchargement, et non un service d’hébergement**. Si votre site fonctionne chez un hébergeur indépendant, il s’agit concrètement de le migrer d’un WordPress auto-hébergé vers l’hébergement WordPress.com.
+
+## D’abord, distinguer le transfert du thème de la migration complète
+
+- **Le thème seul :** transfère les fichiers de présentation et les fonctionnalités du thème, généralement dans une archive ZIP. Il ne transfère ni les produits, ni les pages, ni la base de données, ni les réglages WooCommerce. Les options du thème et les mises en page créées avec un outil comme Elementor peuvent également nécessiter une nouvelle configuration.
+- **La migration complète de la boutique :** vise à transférer la base de données, les produits, les pages, les médias, le thème et les extensions. Sa réussite dépend de leur compatibilité avec WordPress.com, des fonctionnalités d’hébergement de l’offre et des limites d’importation.
+
+Avant la migration, effectuez une sauvegarde complète des deux sites et, si possible, testez l’importation sur un site de préproduction. Une importation complète peut remplacer le contenu du site de destination.
+
+## Quelles offres autorisent l’envoi de thèmes et l’installation d’extensions ?
+
+Selon les pages d’assistance WordPress.com consultées le 25 décembre 2026, l’envoi de thèmes tiers et l’installation d’extensions sont disponibles avec les offres payantes **Personal, Premium, Business et Commerce**, après activation des fonctionnalités d’hébergement du site. Ces fonctionnalités ne sont pas incluses dans l’offre Free. Consultez les pages des offres et de l’assistance avant tout achat : les fonctionnalités peuvent évoluer.
+
+| Offre | Envoyer un thème tiers | Installer des extensions | Remarques |
+| :--- | :--- | :--- | :--- |
+| Free | Non disponible | Non disponible | Une offre payante est nécessaire pour ces fonctionnalités. |
+| Personal / Premium | Disponible selon la documentation actuelle | Disponible selon la documentation actuelle | Vérifiez la compatibilité et les besoins d’hébergement des extensions de votre boutique. |
+| Business / Commerce | Disponible selon la documentation actuelle | Disponible selon la documentation actuelle | Vérifiez les fonctionnalités e-commerce et les limites correspondant à vos besoins. |
+
+L’autorisation d’installer une extension ne garantit pas que toutes les extensions, solutions de paiement ou méthodes de livraison fonctionneront comme prévu. Vérifiez leurs exigences, leur compatibilité et les fonctionnalités incluses dans l’offre choisie avant la migration.
+
+## Transférer uniquement le thème
+
+1. Sur le site auto-hébergé, ouvrez `wp-content/themes` et repérez le dossier du thème.
+2. Compressez ce dossier au format ZIP. Vérifiez que `style.css` se trouve bien dans le dossier du thème au sein de l’archive, sans niveau de dossier supplémentaire inattendu.
+3. Sur WordPress.com, activez les fonctionnalités d’hébergement si le tableau de bord le demande.
+4. Ouvrez **Apparence → Thèmes**, puis choisissez l’option d’envoi ou d’installation d’un thème externe affichée dans le tableau de bord actuel.
+5. Envoyez et installez l’archive, puis prévisualisez le site avant d’activer le thème sur le site en production.
+6. Configurez à nouveau les options du thème, les menus, les widgets ou les éléments du site. N’importez le contenu de démonstration que si nécessaire.
+
+WordPress.com peut refuser un thème qui dépend de fonctionnalités ou de services indisponibles dans son environnement. Consultez les exigences du thème et le message d’erreur au lieu d’essayer de contourner les restrictions de la plateforme.
+
+## Migrer une boutique WooCommerce complète
+
+Pour une migration complète, utilisez un outil compatible avec les deux sites ou un service de migration reconnu. L’extension **All-in-One WP Migration** est une option couramment utilisée :
+
+1. Sauvegardez le site source, puis exportez-le au format de sauvegarde pris en charge par l’outil.
+2. Préparez le site WordPress.com de destination et vérifiez que l’offre et les fonctionnalités d’hébergement activées permettent l’installation de l’extension nécessaire.
+3. Importez la sauvegarde dans le site de destination via l’extension et suivez ses instructions. L’hébergeur de destination peut limiter la taille des fichiers importés.
+4. Après le transfert, testez la connexion, les pages, les produits, les images, le panier, le paiement, les taxes, la livraison et les e-mails sur un site de préproduction.
+5. Vérifiez les réglages des permaliens et enregistrez-les si nécessaire ; contrôlez ensuite les pages produits et les liens susceptibles de renvoyer une erreur 404.
+
+Ne considérez pas la migration comme terminée uniquement parce que la page d’accueil s’affiche. Testez un achat avec le mode d’essai recommandé par le prestataire de paiement et ne redirigez pas le DNS vers le nouveau site avant d’avoir vérifié les données, les commandes et les réglages. Conservez la sauvegarde du site d’origine jusqu’à la fin des vérifications.
+
+## Si votre offre est gratuite ou ne convient pas à votre boutique
+
+Deux options générales sont possibles :
+
+- **Passer à une offre WordPress.com supérieure :** cette solution peut convenir si vous souhaitez confier l’hébergement à WordPress.com. Comparez les offres et fonctionnalités actuelles, puis vérifiez que votre thème, vos extensions et votre moyen de paiement sont pris en charge avant de payer.
+- **Choisir un hébergement WordPress indépendant :** cette option donne davantage de contrôle sur les fichiers WordPress, les thèmes et les extensions, mais il faut aussi budgéter l’hébergement, le nom de domaine, les sauvegardes, la sécurité et la maintenance. Comparez le coût total et les services, pas uniquement le prix de l’offre.
+
+## Conclusion
+
+Il est possible de transférer un thème ou une boutique depuis un site WordPress auto-hébergé vers WordPress.com, mais ce sont deux opérations différentes. L’envoi d’un thème ne transfère ni les produits ni la base de données ; une migration complète exige des vérifications de compatibilité, des sauvegardes et des tests après transfert. Selon la documentation actuelle de WordPress.com, l’envoi de thèmes et l’installation d’extensions sont disponibles avec les offres payantes, mais pas avec l’offre Free. Consultez à nouveau les sources officielles avant de prendre votre décision.
+
+Si vous créez des sites WordPress et Next.js et souhaitez disposer d’un guide pratique sur les méthodes de travail et les modèles, vous pouvez consulter cette ressource :
+
+<ProductPromoCard productId="wordpress-nextjs-cursor-playbook" variant="inline" />
+
+## Sources officielles
+
+- [WordPress.com Support — Upload a theme](https://wordpress.com/support/themes/uploading-setting-up-custom-themes/)
+- [WordPress.com Support — Plugins](https://wordpress.com/support/plugins/)
+- [WordPress.com Support — Activate your plan’s hosting features](https://wordpress.com/support/activate-your-plan/)
+- [Offres et tarifs WordPress.com](https://wordpress.com/pricing/)
+- [All-in-One WP Migration — Répertoire des extensions WordPress.org](https://wordpress.org/plugins/all-in-one-wp-migration/)

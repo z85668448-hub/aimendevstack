@@ -1,0 +1,79 @@
+---
+title: "Can You Move a WordPress.org Store Theme to WordPress.com? The Complete Guide"
+description: "Learn how to move a theme or WooCommerce store from self-hosted WordPress to WordPress.com, understand plan limits, and compare practical alternatives."
+date: "2026-12-25"
+category: "WordPress & E-Commerce"
+readingTime: "7 min read"
+slug: "move-wordpress-org-theme-to-wordpress-com"
+linkedProductId: "wordpress-nextjs-cursor-playbook"
+draft: false
+---
+
+Many store owners and developers run into the same confusion when moving a self-hosted WordPress site to WordPress.com: is uploading the theme enough? Will products and WooCommerce settings move with it? Does the current plan allow third-party themes and plugins?
+
+The answer depends on what you want to move and which WordPress.com plan you use. Also, **WordPress.org is the WordPress software project and download source, not a hosting service itself**. If your site runs on separate hosting, the practical move is from self-hosted WordPress to WordPress.com hosting.
+
+## First, distinguish a theme transfer from a full store migration
+
+- **Theme only:** Moves the theme’s design and functionality files, usually as a ZIP archive. It does not move products, pages, the database, or WooCommerce settings. Theme options and page-builder layouts such as Elementor may also need to be configured again.
+- **Full store migration:** Aims to move the database, products, pages, media, theme, and plugins. Success depends on compatibility with WordPress.com, the plan’s hosting features, and upload limits.
+
+Before migrating, make a complete backup of both sites and, if possible, test the import on a staging site. A full import may replace content on the destination site.
+
+## Which plans allow theme and plugin uploads?
+
+According to the WordPress.com support pages reviewed on December 25, 2026, uploading third-party themes and installing plugins are available on the paid **Personal, Premium, Business, and Commerce** plans after activating the site’s hosting features. These features are not available on the Free plan. Check the current plan and support pages before purchasing, since plans and features can change.
+
+| Plan | Upload a third-party theme | Install plugins | Notes |
+| :--- | :--- | :--- | :--- |
+| Free | Not available | Not available | Upgrade to a paid plan for these features. |
+| Personal / Premium | Available according to current support documentation | Available according to current support documentation | Check compatibility and the hosting requirements of your store plugins. |
+| Business / Commerce | Available according to current support documentation | Available according to current support documentation | Review the e-commerce features and limits relevant to your needs. |
+
+Being allowed to install a plugin does not guarantee that every plugin, payment gateway, or shipping method will work as expected. Check each extension’s requirements, compatibility, and the features included in your chosen plan before migrating.
+
+## Move only the theme
+
+1. On the self-hosted site, open `wp-content/themes` and locate the theme folder.
+2. Compress that folder into a ZIP archive. Confirm that `style.css` is inside the theme folder in the archive, rather than buried under an unexpected extra folder level.
+3. On WordPress.com, activate the hosting features if prompted.
+4. Open **Appearance → Themes**, then choose the theme upload or external-theme installation option shown in the current dashboard.
+5. Upload and install the archive, then preview the site before activating the theme on the live site.
+6. Reconfigure theme options, menus, widgets, or site parts. Import demo content only if you need it.
+
+WordPress.com may reject a theme that depends on functions or services unavailable in its environment. Check the theme’s requirements and the reported error instead of trying to bypass platform restrictions.
+
+## Move a complete WooCommerce store
+
+For a full migration, use a migration tool that supports both sites or a reputable migration service. One commonly used option is the **All-in-One WP Migration** plugin:
+
+1. Back up the source site, then export it to the backup format supported by the migration tool.
+2. Prepare the WordPress.com destination and confirm that your plan and activated hosting features allow the required plugin.
+3. Import the backup through the plugin on the destination and follow its instructions. The destination host may limit the size of files you can upload or import.
+4. After migration, test sign-in, pages, products, images, cart, checkout, tax, shipping, and email notifications on a staging site.
+5. Review permalink settings and save them if needed; then check product pages and links for 404 errors.
+
+Do not assume the migration is complete just because the homepage loads. Test a purchase using the payment provider’s recommended test mode, and do not point DNS to the new site until you have verified the data, orders, and settings. Keep the original site backup until verification is complete.
+
+## If your plan is Free or does not fit your store
+
+There are two general options:
+
+- **Upgrade your WordPress.com plan:** This may suit you if you want WordPress.com to manage the hosting. Compare the current plans and features, and confirm that your theme, plugins, and payment method are supported before paying.
+- **Use self-hosted WordPress:** This gives you broader control over WordPress files, themes, and plugins, but budget for hosting, a domain, backups, security, and maintenance. Compare total operating costs and services, not just the plan price.
+
+## Conclusion
+
+You can move a theme or store from a self-hosted WordPress site to WordPress.com, but these are different tasks. A theme upload does not transfer products or a database, and a full store migration requires compatibility checks, backups, and post-migration testing. Current WordPress.com guidance allows theme uploads and plugin installation on paid plans, not the Free plan; check the official documentation again before making a decision.
+
+If you build WordPress and Next.js sites and want a practical reference for workflows and templates, you can explore this guide:
+
+<ProductPromoCard productId="wordpress-nextjs-cursor-playbook" variant="inline" />
+
+## Official sources
+
+- [WordPress.com Support — Upload a theme](https://wordpress.com/support/themes/uploading-setting-up-custom-themes/)
+- [WordPress.com Support — Plugins](https://wordpress.com/support/plugins/)
+- [WordPress.com Support — Activate your plan’s hosting features](https://wordpress.com/support/activate-your-plan/)
+- [WordPress.com Plans & Pricing](https://wordpress.com/pricing/)
+- [All-in-One WP Migration — WordPress.org Plugin Directory](https://wordpress.org/plugins/all-in-one-wp-migration/)
